@@ -52,7 +52,7 @@ setInterval(tick, 1000);
 replay.addEventListener("click", run);
 run();
 
-const colours = ["#3ddbd9", "#ffc800", "#ff8fab"];
+const colours = ["#ff8fab", "#3ddbd9", "#ffc800"];
 let colour = 0;
 document.getElementById("theme").addEventListener("click", () => {
   colour = (colour + 1) % colours.length;
