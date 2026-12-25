@@ -1,8 +1,9 @@
-name: Deploy over SSH
+name: Deploy to cPanel
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -10,9 +11,6 @@ permissions:
 
 concurrency:
   group: deploy
-
-env:
-  SITE_URL: https://app.ewucsc.com
 
 jobs:
   deploy:
@@ -25,29 +23,13 @@ jobs:
           short="${GITHUB_SHA::7}"
           sed -i "s/__COMMIT__/$short/; s/style\.css/style.css?v=$short/; s/script\.js/script.js?v=$short/" index.html
 
-      - name: Set up SSH
-        env:
-          SSH_KEY: ${{ secrets.CPANEL_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.CPANEL_KNOWN_HOSTS }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
-
-      - name: Deploy with rsync
-        env:
-          SSH_HOST: ${{ secrets.CPANEL_HOST }}
-          SSH_USER: ${{ secrets.CPANEL_USER }}
-          SSH_PORT: ${{ secrets.CPANEL_PORT }}
-          TARGET: ${{ secrets.CPANEL_TARGET }}
-        run: |
-          test -n "$TARGET" || { echo "CPANEL_TARGET is empty"; exit 1; }
-          rsync -avz \
-            --exclude='.git*' --exclude='.env' \
-            --exclude='.well-known' --exclude='cgi-bin' \
-            -e "ssh -i ~/.ssh/deploy_key -p $SSH_PORT" \
-            ./ "$SSH_USER@$SSH_HOST:${TARGET%/}/"
-
-      - name: Check the new commit is live
-        run: curl -fsS --retry 3 "$SITE_URL/?check=${GITHUB_SHA::7}" | grep -q "${GITHUB_SHA::7}"
+      - name: Deploy with FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          # "./" means the FTP account's own folder
+          server-dir: ./
